@@ -1,0 +1,243 @@
+import { UsbDeviceInfo, StatusCallback, DataCallback } from './interface.uts'
+import { UTSAndroid } from 'uts-native'
+
+// 模块级私有变量，保持连接状态
+let statusCb: StatusCallback | null = null
+let dataCb: DataCallback | null = null
+let connected: boolean = false
+let connection: any = null
+let inEndpoint: any = null
+let outEndpoint: any = null
+let readerThread: any = null
+let receiverRegistered: boolean = false
+let permissionMap: any = new java.util.HashMap()
+
+// 内部辅助函数：获取 USB 管理器
+function getUsbManager(): any {
+  const ctx = UTSAndroid.getAppContext()
+  return ctx?.getSystemService(android.content.Context.USB_SERVICE)
+}
+
+// 内部辅助函数：通过 ID 查找物理设备
+function findDevice(deviceId: string): any {
+  const usbManager = getUsbManager()
+  if (!usbManager) return null
+  const map = usbManager.getDeviceList()
+  const iterator = map.values().iterator()
+  while (iterator.hasNext()) {
+    const dev = iterator.next()
+    const dn = String(dev.getDeviceName())
+    const pn = dev.getProductName() ? String(dev.getProductName()) : dn
+    if (dn === deviceId || pn === deviceId) return dev
+  }
+  return null
+}
+
+// 内部辅助函数：确保广播接收器已注册（用于权限和拔插监听）
+function ensureReceiver(): void {
+  if (receiverRegistered) return
+  const ctx = UTSAndroid.getAppContext()
+  if (!ctx) return
+  
+  const filter = new android.content.IntentFilter('com.usb.permission')
+  filter.addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
+  filter.addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED)
+  
+  ctx.registerReceiver(new android.content.BroadcastReceiver({
+    onReceive(c: any, intent: any) {
+      const action = String(intent.getAction())
+      if (action === 'com.usb.permission') {
+        const dev = intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE) as android.hardware.usb.UsbDevice | null
+        const granted = intent.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED, false)
+        if (dev) {
+          const dn = String(dev.getDeviceName())
+          permissionMap.put(dn, granted)
+        }
+      } else if (action === android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+        if (statusCb) statusCb('attached')
+      } else if (action === android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED) {
+        if (statusCb) statusCb('detached')
+      }
+    }
+  }), filter)
+  receiverRegistered = true
+}
+
+/**
+ * 插件导出对象
+ * 注意：导出的方法必须在 export default 中，前端才能通过 requireNativePlugin 调用
+ */
+export default {
+  // 1. 获取已连接的 USB 设备列表
+  listDevices(): Array<UsbDeviceInfo> {
+    const result: Array<UsbDeviceInfo> = []
+    try {
+      const usbManager = getUsbManager()
+      if (!usbManager) return result
+      
+      const map = usbManager.getDeviceList()
+      const iterator = map.values().iterator()
+      while (iterator.hasNext()) {
+        const dev = iterator.next()
+        const deviceId = String(dev.getDeviceName())
+        const name = dev.getProductName() ? String(dev.getProductName()) : deviceId
+        const vendorId = Number(dev.getVendorId())
+        const productId = Number(dev.getProductId())
+        result.push({ deviceId, name, vendorId, productId } as UsbDeviceInfo)
+      }
+    } catch (e) {
+      console.error("UTS-USB-LIST-ERROR: " + e)
+    }
+    return result
+  },
+
+  // 2. 请求 USB 访问权限
+  requestPermission(deviceId: string): boolean {
+    try {
+      ensureReceiver()
+      const usbManager = getUsbManager()
+      const dev = findDevice(deviceId)
+      if (!dev || !usbManager) return false
+      
+      if (usbManager.hasPermission(dev)) return true
+      
+      const ctx = UTSAndroid.getAppContext()
+      const intent = new android.content.Intent('com.usb.permission')
+      // 兼容 Android 12+ 的 PendingIntent 标志位
+      const flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x02000000 // FLAG_MUTABLE
+      const pm = android.app.PendingIntent.getBroadcast(ctx, 0, intent, flags)
+      
+      usbManager.requestPermission(dev, pm)
+      
+      const dn = String(dev.getDeviceName())
+      let tries = 0
+      while (tries < 40) {
+        if (usbManager.hasPermission(dev)) return true
+        if (permissionMap.get(dn) === true) return true
+        java.lang.Thread.sleep(100)
+        tries++
+      }
+      return usbManager.hasPermission(dev)
+    } catch (e) {
+      return false
+    }
+  },
+
+  // 3. 连接并初始化串口（针对 STM32 CDC）
+  connect(deviceId: string, config?: any): boolean {
+    try {
+      const usbManager = getUsbManager()
+      const dev = findDevice(deviceId)
+      if (!dev || !usbManager) return false
+
+      if (!usbManager.hasPermission(dev)) {
+        if (!this.requestPermission(deviceId)) return false
+      }
+
+      const conn = usbManager.openDevice(dev)
+      if (!conn) return false
+
+      let chosenIf: any = null
+      let epIn: any = null
+      let epOut: any = null
+      
+      // 遍历接口寻找 Bulk 传输端点（典型的 CDC 结构）
+      const ifCount = dev.getInterfaceCount()
+      for (let i = 0; i < ifCount; i++) {
+        const intf = dev.getInterface(i)
+        const epCount = intf.getEndpointCount()
+        let tempIn: any = null
+        let tempOut: any = null
+        for (let j = 0; j < epCount; j++) {
+          const ep = intf.getEndpoint(j)
+          const type = ep.getType()
+          const dir = ep.getDirection()
+          if (type === android.hardware.usb.UsbConstants.USB_ENDPOINT_XFER_BULK) {
+            if (dir === android.hardware.usb.UsbConstants.USB_DIR_IN) tempIn = ep
+            if (dir === android.hardware.usb.UsbConstants.USB_DIR_OUT) tempOut = ep
+          }
+        }
+        if (tempIn && tempOut) {
+          chosenIf = intf
+          epIn = tempIn
+          epOut = tempOut
+          break
+        }
+      }
+
+      if (!chosenIf || !epIn || !epOut) return false
+      conn.claimInterface(chosenIf, true)
+      
+      const baudRate = config?.baudRate ? Number(config.baudRate) : 115200
+      const stopBits = config?.stopBits ? Number(config.stopBits) : 1
+      const dataBits = config?.dataBits ? Number(config.dataBits) : 8
+      
+      // CDC SET_LINE_CODING 参数构造
+      const lc = new Uint8Array(7)
+      lc[0] = (baudRate & 0xFF)
+      lc[1] = ((baudRate >> 8) & 0xFF)
+      lc[2] = ((baudRate >> 16) & 0xFF)
+      lc[3] = ((baudRate >> 24) & 0xFF)
+      lc[4] = (stopBits === 1 ? 0 : (stopBits === 2 ? 2 : 0))
+      lc[5] = 0 // Parity: None
+      lc[6] = dataBits
+
+      // 发送 CDC 配置指令
+      conn.controlTransfer(0x21, 0x20, 0, chosenIf.getId(), lc, 7, 1000)
+      conn.controlTransfer(0x21, 0x22, 0x03, chosenIf.getId(), null, 0, 1000) // DTR & RTS
+
+      connection = conn
+      inEndpoint = epIn
+      outEndpoint = epOut
+      connected = true
+
+      if (statusCb) statusCb('connected')
+
+      // 启动读取线程
+      readerThread = new java.lang.Thread(new java.lang.Runnable({
+        run() {
+          while (connected && connection && inEndpoint) {
+            const buf = new Uint8Array(512)
+            const readLen = connection.bulkTransfer(inEndpoint, buf, 512, 100)
+            if (readLen > 0 && dataCb) {
+              const rawStr = new java.lang.String(buf, 0, readLen, "UTF-8")
+              dataCb(String(rawStr))
+            }
+          }
+        }
+      }))
+      readerThread.start()
+      return true
+    } catch (e) {
+      return false
+    }
+  },
+
+  // 4. 断开连接
+  disconnect(): void {
+    connected = false
+    if (connection) {
+      try { connection.close() } catch (e) {}
+    }
+    connection = null
+    inEndpoint = null
+    outEndpoint = null
+    if (statusCb) statusCb('disconnected')
+  },
+
+  // 5. 发送数据到 STM32
+  send(data: string): boolean {
+    try {
+      if (!connected || !connection || !outEndpoint) return false
+      const bytes = new java.lang.String(data).getBytes("UTF-8")
+      const wrote = connection.bulkTransfer(outEndpoint, bytes, bytes.length, 500)
+      return wrote >= 0
+    } catch (e) {
+      return false
+    }
+  },
+
+  // 6. 监听回调注册
+  onData(cb: DataCallback): void { dataCb = cb },
+  onStatus(cb: StatusCallback): void { statusCb = cb }
+}

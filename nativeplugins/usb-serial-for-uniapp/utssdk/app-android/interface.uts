@@ -1,0 +1,9 @@
+export interface UsbDeviceInfo {
+  deviceId: string
+  name: string
+  vendorId: number
+  productId: number
+}
+
+export type StatusCallback = (status: string) => void
+export type DataCallback = (data: string) => void

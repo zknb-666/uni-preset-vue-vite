@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>移动端登录页面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            display: flex;
+            gap: 30px;
+            max-width: 1000px;
+            width: 100%;
+            align-items: flex-start;
+        }
+        
+        .mobile-preview {
+            width: 375px;
+            height: 812px;
+            background: #fff;
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 60px 30px 40px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .mobile-preview::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 44px;
+            background: #fff;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .mobile-preview::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 10px;
+            background: #e0e0e0;
+            border-radius: 5px;
+        }
+        
+        .login-container {
+            width: 100%;
+            margin-top: 40px;
+        }
+        
+        .logo {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .logo p {
+            font-size: 14px;
+            color: #999;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .form-group input {
+            width: 100%;
+            height: 48px;
+            padding: 0 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+        
+        .form-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .remember-me input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+        
+        .remember-me label {
+            font-size: 14px;
+            color: #666;
+            cursor: pointer;
+        }
+        
+        .forgot-password {
+            font-size: 14px;
+            color: #667eea;
+            text-decoration: none;
+        }
+        
+        .login-btn {
+            width: 100%;
+            height: 48px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .login-btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        
+        .login-btn:active {
+            transform: translateY(0);
+        }
+        
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 20px 0;
+        }
+        
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #e0e0e0;
+        }
+        
+        .divider span {
+            padding: 0 16px;
+            font-size: 14px;
+            color: #999;
+        }
+        
+        .social-login {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+        }
+        
+        .social-btn {
+            width: 48px;
+            height: 48px;
+            border: 1px solid #e0e0e0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .social-btn:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+        
+        .social-btn img {
+            width: 24px;
+            height: 24px;
+        }
+        
+        .design-description {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .design-description h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        .design-description p {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #666;
+            margin-bottom: 16px;
+        }
+        
+        .design-features {
+            margin-top: 20px;
+        }
+        
+        .design-features h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        
+        .design-features ul {
+            list-style: none;
+        }
+        
+        .design-features li {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        
+        .design-features li::before {
+            content: '✓';
+            color: #667eea;
+            font-weight: bold;
+            margin-top: 2px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .mobile-preview {
+                width: 100%;
+                max-width: 375px;
+            }
+            
+            .design-description {
+                width: 100%;
+                margin-top: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 移动端预览 -->
+        <div class="mobile-preview">
+            <div class="login-container">
+                <div class="logo">
+                    <h1>欢迎登录</h1>
+                    <p>请输入账号和密码</p>
+                </div>
+                
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="username">账号</label>
+                        <input type="text" id="username" placeholder="请输入账号">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="password">密码</label>
+                        <input type="password" id="password" placeholder="请输入密码">
+                    </div>
+                    
+                    <div class="form-actions">
+                        <div class="remember-me">
+                            <input type="checkbox" id="remember">
+                            <label for="remember">记住我</label>
+                        </div>
+                        <a href="#" class="forgot-password">忘记密码？</a>
+                    </div>
+                    
+                    <button type="submit" class="login-btn">登录</button>
+                    
+                    <div class="divider">
+                        <span>其他登录方式</span>
+                    </div>
+                    
+                    <div class="social-login">
+                        <div class="social-btn" id="wechatLogin">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M17.5 12C17.5 14.7614 15.2614 17 12.5 17C9.73858 17 7.5 14.7614 7.5 12C7.5 9.23858 9.73858 7 12.5 7C15.2614 7 17.5 9.23858 17.5 12Z" fill="#07C160"/>
+                                <path d="M12.5 15C14.1569 15 15.5 13.6569 15.5 12C15.5 10.3431 14.1569 9 12.5 9C10.8431 9 9.5 10.3431 9.5 12C9.5 13.6569 10.8431 15 12.5 15Z" fill="white"/>
+                                <path d="M18.5 12C18.5 10.8954 17.6046 10 16.5 10H15C13.8954 10 13 10.8954 13 12V15C13 16.1046 13.8954 17 15 17H16.5C17.6046 17 18.5 16.1046 18.5 15V12Z" fill="#07C160"/>
+                                <path d="M5.5 12C5.5 10.8954 6.39543 10 7.5 10H9C10.1046 10 11 10.8954 11 12V15C11 16.1046 10.1046 17 9 17H7.5C6.39543 17 5.5 16.1046 5.5 15V12Z" fill="#07C160"/>
+                            </svg>
+                        </div>
+                        <div class="social-btn" id="qqLogin">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M18.5 12C18.5 14.4853 16.4853 16.5 14 16.5C11.5147 16.5 9.5 14.4853 9.5 12C9.5 9.51472 11.5147 7.5 14 7.5C16.4853 7.5 18.5 9.51472 18.5 12Z" fill="#12B7F5"/>
+                                <path d="M14 14.5C15.3807 14.5 16.5 13.3807 16.5 12C16.5 10.6193 15.3807 9.5 14 9.5C12.6193 9.5 11.5 10.6193 11.5 12C11.5 13.3807 12.6193 14.5 14 14.5Z" fill="white"/>
+                            </svg>
+                        </div>
+                        <div class="social-btn" id="phoneLogin">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M17 3H7C5.34315 3 4 4.34315 4 6V18C4 19.6569 5.34315 21 7 21H17C18.6569 21 20 19.6569 20 18V6C20 4.34315 18.6569 3 17 3Z" stroke="#FF6B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M15 10L21 10" stroke="#FF6B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M18 7L18 13" stroke="#FF6B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- 设计说明 -->
+        <div class="design-description">
+            <h2>设计说明</h2>
+            <p>这是一个现代化的移动端登录页面设计，采用了渐变背景和简洁的界面风格，符合当代移动应用的设计趋势。</p>
+            
+            <div class="design-features">
+                <h3>设计特点</h3>
+                <ul>
+                    <li>采用渐变背景，营造现代感和层次感</li>
+                    <li>圆角设计，提升视觉舒适度</li>
+                    <li>响应式布局，适配不同屏幕尺寸</li>
+                    <li>微动效交互，提升用户体验</li>
+                    <li>清晰的视觉层次，引导用户操作</li>
+                    <li>多种登录方式，满足不同用户需求</li>
+                </ul>
+            </div>
+            
+            <div class="design-features">
+                <h3>交互说明</h3>
+                <ul>
+                    <li>输入框聚焦时有边框高亮效果</li>
+                    <li>登录按钮有悬停和点击动效</li>
+                    <li>社交登录按钮有悬停效果</li>
+                    <li>表单提交时会有验证提示</li>
+                    <li>支持记住密码功能</li>
+                </ul>
+            </div>
+            
+            <div class="design-features">
+                <h3>色彩方案</h3>
+                <ul>
+                    <li>主色调：#667eea - #764ba2（渐变）</li>
+                    <li>辅助色：#07C160（微信）、#12B7F5（QQ）、#FF6B35（手机）</li>
+                    <li>中性色：#333（标题）、#666（正文）、#999（辅助文字）</li>
+                    <li>背景色：白色（卡片）、渐变色（页面背景）</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 登录表单提交
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            if (!username) {
+                alert('请输入账号');
+                return;
+            }
+            
+            if (!password) {
+                alert('请输入密码');
+                return;
+            }
+            
+            alert('登录成功！');
+        });
+        
+        // 社交登录按钮点击
+        document.getElementById('wechatLogin').addEventListener('click', function() {
+            alert('微信登录功能');
+        });
+        
+        document.getElementById('qqLogin').addEventListener('click', function() {
+            alert('QQ登录功能');
+        });
+        
+        document.getElementById('phoneLogin').addEventListener('click', function() {
+            alert('手机登录功能');
+        });
+        
+        // 忘记密码点击
+        document.querySelector('.forgot-password').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('忘记密码功能');
+        });
+    </script>
+</body>
+</html>

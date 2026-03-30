@@ -1,0 +1,151 @@
+{
+
+    "name" : "test1.1",
+
+    "appid" : "__UNI__DB5716E",
+
+    "description" : "STM32智能门锁控制App",
+
+    "versionName" : "1.0.1",
+
+    "versionCode" : 101,
+
+    "transformPx" : false,
+
+    "app-plus" : {
+
+        "usingComponents" : true,
+
+        "nvueStyleCompiler" : "uni-app",
+
+        "compilerVersion" : 3,
+
+        "splashscreen" : {
+
+            "alwaysShowBeforeRender" : true,
+
+            "waiting" : true,
+
+            "autoclose" : true,
+
+            "delay" : 0
+
+        },
+
+        "modules" : {},
+
+        "distribute" : {
+
+            "android" : {
+
+                "permissions" : [
+
+                    "<uses-permission android:name=\"android.permission.CHANGE_NETWORK_STATE\"/>",
+
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+
+                    "<uses-permission android:name=\"android.permission.WRITE_SETTINGS\"/>",
+
+                    "<uses-permission android:name=\"android.permission.USB_PERMISSION\"/>",
+
+                    "<uses-feature android:name=\"android.hardware.usb.host\" android:required=\"true\"/>"
+
+                ],
+
+                "manifest" : {
+
+                    "intent-filter" : [
+
+                        {
+
+                            "action" : [ "android.hardware.usb.action.USB_DEVICE_ATTACHED" ],
+
+                            "category" : [ "android.intent.category.DEFAULT" ]
+
+                        }
+
+                    ],
+
+                    "meta-data" : [
+
+                        {
+
+                            "name" : "android.hardware.usb.action.USB_DEVICE_ATTACHED",
+
+                            "resource" : "@xml/device_filter"
+
+                        }
+
+                    ]
+
+                }
+
+            },
+
+            "ios" : {
+
+                "dSYMs" : false
+
+            },
+
+            "sdkConfigs" : {}
+
+        },
+
+        "nativePlugins" : {
+
+            "usb-serial-for-uniapp" : {
+
+                "__plugin_info__" : {
+
+                    "name" : "usb-serial-for-uniapp",
+
+                    "description" : "usb-serial-for-uniapp",
+
+                    "platforms" : "Android",
+
+                    "url" : "",
+
+                    "android_package_name" : "",
+
+                    "ios_bundle_id" : "",
+
+                    "isCloud" : false,
+
+                    "bought" : -1,
+
+                    "pid" : "",
+
+                    "parameters" : {}
+
+                }
+
+            }
+
+        }
+
+    },
+
+    "quickapp" : {},
+
+    "mp-weixin" : {
+
+        "appid" : "",
+
+        "setting" : {
+
+            "urlCheck" : false
+
+        },
+
+        "usingComponents" : true
+
+    },
+
+    "vueVersion" : "3"
+
+}

@@ -1,0 +1,276 @@
+/**
+ * UsbApi.uts 完整代码
+ * 适配 usb-serial-for-uniapp 插件
+ */
+
+export interface UsbDevice {
+  deviceId: string
+  path?: string
+  vendorId: number
+  productId: number
+  name: string
+}
+
+export interface UsbConfig {
+  baudRate: number
+  dataBits: number
+  stopBits: number
+  parity: number
+}
+
+export interface UsbResult {
+  success: boolean
+  message: string
+  data?: any
+  devices?: UsbDevice[]
+  connected?: boolean
+}
+
+// 核心常量：必须与 manifest.json 里的插件 ID 一致
+const PLUGIN_ID = 'usb-serial-for-uniapp'
+
+class UsbApi {
+  private connected: boolean = false
+  private currentDeviceId: string = ''
+  private isFakeDevice: boolean = false
+  private dataBuffer: string = ''
+  private responseCallback: ((response: string) => void) | null = null
+  private statusCallback: ((status: string) => void) | null = null
+  private isH5: boolean = false
+
+  constructor() {
+    try {
+      const systemInfo = uni.getSystemInfoSync()
+      this.isH5 = systemInfo.platform === 'web'
+    } catch (error) {
+      this.isH5 = true
+    }
+  }
+
+  // 内部辅助：获取插件实例
+  private getPlugin(): any {
+    return uni.requireNativePlugin(PLUGIN_ID)
+  }
+
+  init(): UsbResult {
+    if (this.isH5) {
+      return { success: true, message: 'H5环境，USB功能不可用' }
+    }
+
+    try {
+      const usbSerial = this.getPlugin()
+      if (!usbSerial) {
+        return { success: false, message: 'USB插件未找到: ' + PLUGIN_ID }
+      }
+
+      // 绑定状态监听
+      if (typeof usbSerial.onStatus === 'function') {
+        usbSerial.onStatus((status: string) => {
+          console.log('USB Status:', status)
+          if (this.statusCallback) this.statusCallback(status)
+        })
+      }
+
+      // 绑定数据接收监听
+      if (typeof usbSerial.onData === 'function') {
+        usbSerial.onData((data: string) => {
+          console.log('USB Data received:', data)
+          this.dataBuffer += data
+          this.processResponse()
+        })
+      }
+
+      return { success: true, message: 'USB初始化成功' }
+    } catch (error: any) {
+      return { success: false, message: 'USB初始化失败: ' + error.message }
+    }
+  }
+
+  /**
+   * 获取设备列表
+    * 兼容同步/异步返回，统一输出 data/devices
+   */
+  listDevices(): Promise<UsbResult> {
+    if (this.isH5) {
+      return Promise.resolve({
+        success: true,
+        message: 'H5环境模拟数据',
+        data: [{ deviceId: 'demo1', vendorId: 1155, productId: 22336, name: 'Demo_STM32' }]
+      })
+    }
+
+    return new Promise((resolve) => {
+      try {
+        const usbSerial = this.getPlugin()
+        if (!usbSerial) {
+          resolve({ success: false, message: '插件未加载', data: [], devices: [] })
+          return
+        }
+
+        // --- 自动侦测开始 ---
+        // 打印插件到底支持哪些方法，方便在控制台排查
+        console.log("插件内可用方法探测:", Object.keys(usbSerial))
+
+        // 尝试两种可能的方法名
+        const scanFunc = usbSerial.getAllDevicesList || usbSerial.listDevices || usbSerial.getDeviceList
+        
+        if (typeof scanFunc === 'function') {
+          const onList = (res: any) => {
+            console.log("硬件层原始返回:", JSON.stringify(res))
+            const rawList = Array.isArray(res) ? res : (res?.data || res?.devices || [])
+            const list = rawList.map((item: any) => ({
+              deviceId: String(item.deviceId || item.path || ''),
+              path: String(item.deviceId || item.path || ''),
+              vendorId: Number(item.vendorId || item.vid || 0),
+              productId: Number(item.productId || item.pid || 0),
+              name: String(item.name || item.productName || item.deviceName || item.deviceId || 'USB Device')
+            } as UsbDevice))
+            resolve({ success: true, message: '扫描成功', data: list, devices: list })
+          }
+
+          const result = scanFunc(onList)
+          // UTS 原生插件通常是同步返回数组
+          if (result) {
+            onList(result)
+          }
+        } else {
+          resolve({ success: false, message: '插件未提供列表接口(scanFunc is not a function)', data: [], devices: [] })
+        }
+      } catch (error: any) {
+        resolve({ success: false, message: '异常: ' + error.message, data: [], devices: [] })
+      }
+    })
+  }
+
+  connect(deviceId: string, config?: UsbConfig): Promise<UsbResult> {
+    if (deviceId.toLowerCase().includes('demo')) {
+      this.connected = true
+      this.isFakeDevice = true
+      return Promise.resolve({ success: true, message: '模拟连接成功' })
+    }
+
+    return new Promise((resolve) => {
+      try {
+        const usbSerial = this.getPlugin()
+        if (!usbSerial) {
+          resolve({ success: false, message: 'USB插件未找到' })
+          return
+        }
+
+        // 默认配置
+        const finalConfig = config || { baudRate: 115200, dataBits: 8, stopBits: 1, parity: 0 }
+
+        // 请求权限（如果插件有这个方法）
+        if (typeof usbSerial.requestPermission === 'function') {
+          const granted = usbSerial.requestPermission(deviceId)
+          if (!granted) {
+            resolve({ success: false, message: 'USB权限未授予' })
+            return
+          }
+        }
+
+        // 执行连接
+        const connectFunc = usbSerial.connect || usbSerial.openDevice
+        if (typeof connectFunc === 'function') {
+          let ok = false
+          if (connectFunc === usbSerial.connect) {
+            ok = !!connectFunc(deviceId, finalConfig)
+          } else {
+            // 兼容对象参数风格
+            ok = !!connectFunc({ deviceId, ...finalConfig })
+          }
+
+          if (ok) {
+            this.connected = true
+            this.currentDeviceId = deviceId
+            this.dataBuffer = ''
+            resolve({ success: true, message: '连接成功' })
+          } else {
+            resolve({ success: false, message: '连接失败: 插件返回 false' })
+          }
+        } else {
+          resolve({ success: false, message: '插件未提供连接接口' })
+        }
+      } catch (error: any) {
+        resolve({ success: false, message: '连接异常: ' + error.message })
+      }
+    })
+  }
+
+  sendCommand(command: string): UsbResult {
+    if (this.isH5 || this.isFakeDevice) {
+      console.log('模拟发送:', command)
+      return { success: true, message: '命令发送成功' }
+    }
+
+    try {
+      const usbSerial = this.getPlugin()
+      if (!usbSerial || !this.connected) {
+        return { success: false, message: '设备未连接' }
+      }
+
+      // 绝大多数串口设备（STM32）需要换行符识别指令
+      const result = usbSerial.send(command + '\r\n')
+      return { success: !!result, message: result ? '发送成功' : '发送失败' }
+    } catch (error: any) {
+      return { success: false, message: '发送失败: ' + error.message }
+    }
+  }
+
+  auth(password: string): Promise<UsbResult> {
+    return new Promise((resolve) => {
+      const result = this.sendCommand('AUTH ' + password)
+      if (!result.success) return resolve(result)
+      
+      setTimeout(() => {
+        if (this.isFakeDevice && password === '123456') {
+          resolve({ success: true, message: '认证成功', data: { authenticated: true } })
+        } else if (this.dataBuffer.includes('OK')) {
+          resolve({ success: true, message: '认证成功', data: { authenticated: true } })
+        } else {
+          resolve({ success: false, message: '认证失败' })
+        }
+        this.dataBuffer = ''
+      }, 1000)
+    })
+  }
+
+  disconnect(): UsbResult {
+    this.connected = false
+    this.currentDeviceId = ''
+    try {
+      const usbSerial = this.getPlugin()
+      if (usbSerial && typeof usbSerial.disconnect === 'function') {
+        usbSerial.disconnect()
+      }
+    } catch (e) {}
+    return { success: true, message: '设备断开成功' }
+  }
+
+  getStatus(): UsbResult {
+    return {
+      success: true,
+      message: '状态',
+      connected: this.connected,
+      data: { connected: this.connected, portPath: this.currentDeviceId },
+      portPath: this.currentDeviceId
+    }
+  }
+
+  private processResponse(): void {
+    if (this.responseCallback && this.dataBuffer.length > 0) {
+      this.responseCallback(this.dataBuffer)
+    }
+  }
+
+  onStatusChange(callback: (status: string) => void): void {
+    this.statusCallback = callback
+  }
+
+  onResponse(callback: (response: string) => void): void {
+    this.responseCallback = callback
+  }
+}
+
+const usbApi = new UsbApi()
+export default usbApi
